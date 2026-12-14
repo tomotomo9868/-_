@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>モダン・アナログ時計</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter, Noto Serif JP & JetBrains Mono) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Noto Serif JP', 'serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 落ち着いた木目調の背景テクスチャ風グラデーション */
+        .wood-bg-light {
+            background-color: #e8dfd5;
+            background-image: repeating-linear-gradient(
+                90deg,
+                rgba(139, 90, 43, 0.03) 0px,
+                rgba(139, 90, 43, 0.03) 2px,
+                transparent 2px,
+                transparent 8px
+            ), radial-gradient(circle at center, #f4efe8 0%, #dfd3c3 100%);
+        }
+        .dark .wood-bg-dark {
+            background-color: #1c1613;
+            background-image: repeating-linear-gradient(
+                90deg,
+                rgba(0, 0, 0, 0.15) 0px,
+                rgba(0, 0, 0, 0.15) 3px,
+                transparent 3px,
+                transparent 10px
+            ), radial-gradient(circle at center, #2b211b 0%, #17110e 100%);
+        }
+    </style>
+</head>
+<body class="wood-bg-light wood-bg-dark text-stone-800 dark:text-amber-50 min-h-screen flex flex-col items-center justify-center p-4 transition-colors duration-300 select-none">
+
+    <!-- メインコンテナ（木箱・ウッドパネル風の落ち着いたフレーム） -->
+    <div class="w-full max-w-md bg-[#faf6f0] dark:bg-[#261d17] rounded-3xl shadow-[0_20px_50px_rgba(62,39,35,0.2)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-6 sm:p-8 flex flex-col items-center space-y-6 border-2 border-[#d6c7b2] dark:border-[#4a382c] transition-colors duration-300">
+        
+        <!-- ヘッダー（タイトルとテーマ切替ボタン） -->
+        <div class="w-full flex justify-between items-center">
+            <div>
+                <h1 class="text-lg font-serif font-bold tracking-wider text-stone-800 dark:text-amber-100">WOODEN CLOCK</h1>
+                <p id="date-display" class="text-xs text-stone-500 dark:text-amber-200/70 font-medium">----/--/-- (---)</p>
+            </div>
+            <button id="theme-toggle" class="p-2.5 rounded-full bg-[#efe7db] dark:bg-[#382b22] text-stone-700 dark:text-amber-200 hover:bg-[#e5d9c7] dark:hover:bg-[#4a392d] border border-[#d6c7b2] dark:border-[#574335] transition-colors focus:outline-none focus:ring-2 focus:ring-amber-600" aria-label="テーマ切り替え">
+                <!-- 太陽アイコン (ダークモード時に表示) -->
+                <svg id="sun-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <!-- 月アイコン (ライトモード時に表示) -->
+                <svg id="moon-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- アナログ時計盤 (レスポンシブ正方形) -->
+        <div class="relative w-full aspect-square max-w-[320px] flex items-center justify-center">
+            <!-- SVGによる木目フレームと文字盤の描画 -->
+            <svg id="clock-svg" viewBox="0 0 400 400" class="w-full h-full drop-shadow-lg">
+                <defs>
+                    <!-- 木目調のグラデーションとSVGフィルター -->
+                    <linearGradient id="wood-bezel-light" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#8d6240"/>
+                        <stop offset="30%" stop-color="#6e472b"/>
+                        <stop offset="70%" stop-color="#5c3a21"/>
+                        <stop offset="100%" stop-color="#472b16"/>
+                    </linearGradient>
+                    <linearGradient id="wood-bezel-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#593c28"/>
+                        <stop offset="50%" stop-color="#3d281a"/>
+                        <stop offset="100%" stop-color="#291a10"/>
+                    </linearGradient>
+                    <!-- 木目筋を生成するノイズフィルター -->
+                    <filter id="wood-grain" x="0%" y="0%" width="100%" height="100%">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.015 0.18" numOctaves="3" seed="5" result="noise"/>
+                        <feColorMatrix type="matrix" values="
+                            0.3 0   0   0 0.25
+                            0   0.2 0   0 0.15
+                            0   0   0.1 0 0.08
+                            0   0   0   0.35 0" in="noise" result="coloredNoise"/>
+                        <feComposite operator="in" in="coloredNoise" in2="SourceGraphic" result="grainOverlay"/>
+                        <feBlend mode="multiply" in="SourceGraphic" in2="grainOverlay"/>
+                    </filter>
+                    <!-- 文字盤の内側シャドウ -->
+                    <radialGradient id="dial-shadow" cx="50%" cy="50%" r="50%">
+                        <stop offset="85%" stop-color="#000000" stop-opacity="0"/>
+                        <stop offset="100%" stop-color="#3e2723" stop-opacity="0.18"/>
+                    </radialGradient>
+                </defs>
+
+                <!-- 外枠の木製ベゼル -->
+                <circle cx="200" cy="200" r="196" fill="url(#wood-bezel-light)" filter="url(#wood-grain)" class="dark:hidden"/>
+                <circle cx="200" cy="200" r="196" fill="url(#wood-bezel-dark)" filter="url(#wood-grain)" class="hidden dark:block"/>
+                
+                <!-- 真鍮（ブラス）風の細い内縁リング -->
+                <circle cx="200" cy="200" r="176" class="fill-none stroke-[#c5a059] dark:stroke-[#9e7b3c]" stroke-width="2.5"/>
+
+                <!-- 温かみのあるアイボリー／ダークウッドの文字盤 -->
+                <circle cx="200" cy="200" r="174" class="fill-[#fcf8f2] dark:fill-[#1f1813] transition-colors duration-300"/>
+                <!-- 文字盤の立体感用シャドウ -->
+                <circle cx="200" cy="200" r="174" fill="url(#dial-shadow)"/>
+                
+                <!-- 目盛りと数字がJSでここに挿入されます -->
+                <g id="clock-markings"></g>
+                <g id="clock-numbers"></g>
+
+                <!-- 時針 (Hour Hand) - 落ち着いたダークブラウン／ゴールド調 -->
+                <g id="hour-hand" transform="rotate(0, 200, 200)">
+                    <rect x="195" y="98" width="10" height="112" rx="5" class="fill-[#3e2723] dark:fill-[#e6d5c1]"/>
+                </g>
+
+                <!-- 分針 (Minute Hand) -->
+                <g id="minute-hand" transform="rotate(0, 200, 200)">
+                    <rect x="197" y="55" width="6" height="160" rx="3" class="fill-[#4e342e] dark:fill-[#d7c2aa]"/>
+                </g>
+
+                <!-- 秒針 (Second Hand) - 落ち着いたバーミリオン／カッパーレッド -->
+                <g id="second-hand" transform="rotate(0, 200, 200)">
+                    <!-- 針本体 -->
+                    <line x1="200" y1="242" x2="200" y2="42" stroke="#c0402b" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- 秒針のカウンターウェイト（おもり） -->
+                    <circle cx="200" cy="228" r="5" fill="#c0402b"/>
+                </g>
+
+                <!-- 中心の留め具 (Center Cap - 真鍮風ゴールド) -->
+                <circle cx="200" cy="200" r="9" class="fill-[#3e2723] dark:fill-[#e6d5c1]"/>
+                <circle cx="200" cy="200" r="4.5" fill="#c5a059"/>
+            </svg>
+        </div>
+
+        <!-- デジタル時刻表示（秒数まで明記） -->
+        <div class="w-full bg-[#f2ebe1] dark:bg-[#1c1511] rounded-2xl p-4 flex flex-col items-center justify-center border border-[#dfd3c3] dark:border-[#3d2e24]">
+            <div class="flex items-baseline space-x-1 font-mono">
+                <span id="digital-hm" class="text-3xl sm:text-4xl font-bold tracking-wider text-stone-800 dark:text-amber-50">00:00</span>
+                <span class="text-xl sm:text-2xl font-bold text-stone-400 dark:text-stone-500">:</span>
+                <span id="digital-s" class="text-2xl sm:text-3xl font-bold text-[#c0402b] dark:text-[#e05a47]">00</span>
+            </div>
+            <span class="text-[11px] uppercase tracking-widest text-stone-500 dark:text-amber-200/50 mt-1">Local Time (JST)</span>
+        </div>
+
+        <!-- 現在地の天気・気温・湿度・1日推移パネル -->
+        <div class="w-full bg-[#f2ebe1] dark:bg-[#1c1511] rounded-2xl p-4 flex flex-col space-y-3 border border-[#dfd3c3] dark:border-[#3d2e24]">
+            <!-- 現在の気象データ -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div id="weather-icon" class="flex items-center justify-center w-9 h-9 rounded-full bg-[#faf6f0] dark:bg-[#2b2019] border border-[#e5dacb] dark:border-[#3d2e24] text-stone-800 dark:text-stone-200">
+                        <!-- 読み込み中のモノトーンSVGアイコン -->
+                        <svg class="w-5 h-5 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div id="weather-desc" class="text-xs font-bold text-stone-700 dark:text-amber-100">気象情報を取得中...</div>
+                        <div id="weather-location" class="text-[11px] text-stone-500 dark:text-amber-200/60">位置情報を確認しています</div>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3 font-mono">
+                    <div class="text-right">
+                        <span class="text-[10px] block text-stone-500 dark:text-amber-200/60 font-sans">気温</span>
+                        <span id="weather-temp" class="text-sm font-bold text-stone-800 dark:text-amber-50">--.-°C</span>
+                    </div>
+                    <div class="h-6 w-px bg-[#dfd3c3] dark:bg-[#3d2e24]"></div>
+                    <div class="text-right">
+                        <span class="text-[10px] block text-stone-500 dark:text-amber-200/60 font-sans">湿度</span>
+                        <span id="weather-humidity" class="text-sm font-bold text-stone-800 dark:text-amber-50">--%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1日の天気推移（時間帯ごとの天気・気温折れ線グラフ・降水確率） -->
+            <div class="pt-2.5 border-t border-[#e5dacb] dark:border-[#3d2e24]">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-medium text-stone-600 dark:text-amber-200/70">1日の天気推移（3時間ごと）</span>
+                    <span class="text-[10px] text-stone-400 dark:text-amber-200/50">天気 / 気温推移 / 降水確率</span>
+                </div>
+                <div id="hourly-forecast" class="bg-[#faf6f0] dark:bg-[#261d17] rounded-xl p-2.5 border border-[#e5dacb] dark:border-[#3d2e24]">
+                    <!-- JSで折れ線グラフ付きの推移ビューが挿入されます -->
+                    <div class="text-center text-[11px] text-stone-400 dark:text-amber-200/50 py-2">予報データを読み込み中...</div>
+                </div>
+            </div>
+
+            <!-- 週間天気予報（7日間） -->
+            <div class="pt-2.5 border-t border-[#e5dacb] dark:border-[#3d2e24]">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-medium text-stone-600 dark:text-amber-200/70">週間天気予報</span>
+                    <span class="text-[10px] text-stone-400 dark:text-amber-200/50">天気 / 最高・最低気温</span>
+                </div>
+                <div id="weekly-forecast" class="bg-[#faf6f0] dark:bg-[#261d17] rounded-xl p-2.5 border border-[#e5dacb] dark:border-[#3d2e24]">
+                    <div class="text-center text-[11px] text-stone-400 dark:text-amber-200/50 py-2">週間予報を読み込み中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 西武鉄道 運行・遅延情報パネル -->
+        <div class="w-full bg-[#f2ebe1] dark:bg-[#1c1511] rounded-2xl p-4 flex flex-col space-y-2.5 border border-[#dfd3c3] dark:border-[#3d2e24]">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <!-- 電車モノトーンSVGアイコン -->
+                    <div class="flex items-center justify-center w-7 h-7 rounded-full bg-[#faf6f0] dark:bg-[#2b2019] border border-[#e5dacb] dark:border-[#3d2e24] text-stone-800 dark:text-stone-200">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="3" width="16" height="16" rx="2"/>
+                            <path d="M4 11h16"/>
+                            <path d="M12 3v8"/>
+                            <path d="m8 19-2 3"/>
+                            <path d="m18 22-2-3"/>
+                            <path d="M8 15h0"/>
+                            <path d="M16 15h0"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-xs font-bold text-stone-700 dark:text-amber-100">西武鉄道 運行情報</h2>
+                        <p id="seibu-updated" class="text-[10px] text-stone-500 dark:text-amber-200/60">確認中...</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <button id="seibu-refresh" class="p-1.5 rounded-lg bg-[#faf6f0] dark:bg-[#2b2019] text-stone-600 dark:text-amber-200/80 hover:bg-[#efe7db] dark:hover:bg-[#382b22] border border-[#e5dacb] dark:border-[#3d2e24] transition-colors" title="運行情報を再確認" aria-label="運行情報を再確認">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                            <path d="M16 16h5v5"/>
+                        </svg>
+                    </button>
+                    <a href="https://www.seiburailway.jp/railwayinfo/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#faf6f0] dark:bg-[#2b2019] text-[10px] font-semibold text-stone-700 dark:text-amber-100 hover:bg-[#efe7db] dark:hover:bg-[#382b22] border border-[#e5dacb] dark:border-[#3d2e24] transition-colors flex items-center space-x-1">
+                        <span>公式詳細</span>
+                        <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                            <polyline points="15 3 21 3 21 9"/>
+                            <line x1="10" y1="14" x2="21" y2="3"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+            <div id="seibu-status-box" class="bg-[#faf6f0] dark:bg-[#261d17] rounded-xl p-2.5 border border-[#e5dacb] dark:border-[#3d2e24] text-xs text-stone-700 dark:text-amber-100">
+                <div class="flex items-center space-x-2 text-[11px] text-stone-500 dark:text-amber-200/70">
+                    <span class="inline-block w-2 h-2 rounded-full bg-stone-400 animate-pulse"></span>
+                    <span>西武線の運行状況を確認しています...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- コントロールパネル（運針モード切替） -->
+        <div class="w-full flex items-center justify-between pt-2 border-t border-[#e5dacb] dark:border-[#3d2e24]">
+            <span class="text-xs font-medium text-stone-600 dark:text-amber-200/70">秒針の動き</span>
+            <div class="inline-flex rounded-xl bg-[#efe7db] dark:bg-[#1c1511] p-1 border border-[#dfd3c3] dark:border-[#3d2e24]">
+                <button id="mode-sweep" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#faf6f0] dark:bg-[#3b2c22] text-stone-800 dark:text-amber-100 shadow-sm transition-all">
+                    連続 (スイープ)
+                </button>
+                <button id="mode-tick" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-stone-500 dark:text-amber-200/60 hover:text-stone-800 dark:hover:text-amber-100 transition-all">
+                    1秒ごと (ステップ)
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * アナログ時計の初期化とアニメーション制御
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM要素の取得
+            const markingsGroup = document.getElementById('clock-markings');
+            const numbersGroup = document.getElementById('clock-numbers');
+            const hourHand = document.getElementById('hour-hand');
+            const minuteHand = document.getElementById('minute-hand');
+            const secondHand = document.getElementById('second-hand');
+            
+            const digitalHm = document.getElementById('digital-hm');
+            const digitalS = document.getElementById('digital-s');
+            const dateDisplay = document.getElementById('date-display');
+            
+            const modeSweepBtn = document.getElementById('mode-sweep');
+            const modeTickBtn = document.getElementById('mode-tick');
+            
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const sunIcon = document.getElementById('sun-icon');
+            const moonIcon = document.getElementById('moon-icon');
+
+            // 気象情報表示用のDOM要素
+            const weatherIconEl = document.getElementById('weather-icon');
+            const weatherDescEl = document.getElementById('weather-desc');
+            const weatherLocationEl = document.getElementById('weather-location');
+            const weatherTempEl = document.getElementById('weather-temp');
+            const weatherHumidityEl = document.getElementById('weather-humidity');
+            const hourlyForecastEl = document.getElementById('hourly-forecast');
+            const weeklyForecastEl = document.getElementById('weekly-forecast');
+
+            // 西武鉄道運行情報表示用のDOM要素
+            const seibuUpdatedEl = document.getElementById('seibu-updated');
+            const seibuStatusBoxEl = document.getElementById('seibu-status-box');
+            const seibuRefreshBtn = document.getElementById('seibu-refresh');
+
+            // 状態変数
+            let isSweepMode = true; // true: 滑らかな動き, false: 1秒ごとのステップ
+            const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+
+            /**
+             * 文字盤の目盛り（60個）と数字（1〜12）を動的に生成する
+             */
+            function buildClockFace() {
+                const svgNS = "http://www.w3.org/2000/svg";
+                const centerX = 200;
+                const centerY = 200;
+
+                // 60個の秒・分目盛りを描画
+                for (let i = 0; i < 60; i++) {
+                    const angle = i * 6;
+                    const isHourMark = i % 5 === 0;
+                    
+                    const line = document.createElementNS(svgNS, "line");
+                    line.setAttribute("x1", centerX);
+                    line.setAttribute("y1", isHourMark ? "32" : "35");
+                    line.setAttribute("x2", centerX);
+                    line.setAttribute("y2", isHourMark ? "46" : "42");
+                    line.setAttribute("transform", `rotate(${angle}, ${centerX}, ${centerY})`);
+                    line.setAttribute("stroke-linecap", "round");
+                    
+                    if (isHourMark) {
+                        line.setAttribute("stroke-width", "3");
+                        line.setAttribute("class", "stroke-[#4e342e] dark:stroke-[#d7c2aa]");
+                    } else {
+                        line.setAttribute("stroke-width", "1.2");
+                        line.setAttribute("class", "stroke-[#a1887f] dark:stroke-[#6d584c]");
+                    }
+                    
+                    markingsGroup.appendChild(line);
+                }
+
+                // 1〜12の数字を描画
+                const numberRadius = 134;
+                for (let n = 1; n <= 12; n++) {
+                    const angleRad = ((n * 30) - 90) * (Math.PI / 180);
+                    const x = centerX + numberRadius * Math.cos(angleRad);
+                    const y = centerY + numberRadius * Math.sin(angleRad);
+
+                    const text = document.createElementNS(svgNS, "text");
+                    text.setAttribute("x", x);
+                    text.setAttribute("y", y);
+                    text.setAttribute("text-anchor", "middle");
+                    text.setAttribute("dominant-baseline", "central");
+                    text.setAttribute("class", "font-serif font-bold text-[21px] fill-[#3e2723] dark:fill-[#f5ebe0]");
+                    text.textContent = n;
+
+                    numbersGroup.appendChild(text);
+                }
+            }
+
+            /**
+             * 数値を2桁のゼロ埋め文字列に変換
+             */
+            function padZero(num) {
+                return String(num).padStart(2, '0');
+            }
+
+            /**
+             * 時刻を更新して針とデジタル表示に反映するループ関数
+             */
+            function updateClock() {
+                const now = new Date();
+                
+                const hours = now.getHours();
+                const minutes = now.getMinutes();
+                const seconds = now.getSeconds();
+                const milliseconds = now.getMilliseconds();
+
+                // 運針モードに応じた秒の計算
+                const smoothSeconds = isSweepMode ? seconds + (milliseconds / 1000) : seconds;
+                const smoothMinutes = minutes + (smoothSeconds / 60);
+                const smoothHours = (hours % 12) + (smoothMinutes / 60);
+
+                // 各針の回転角度（度）
+                const secondDeg = smoothSeconds * 6;
+                const minuteDeg = smoothMinutes * 6;
+                const hourDeg = smoothHours * 30;
+
+                // SVG要素の回転を更新
+                secondHand.setAttribute("transform", `rotate(${secondDeg}, 200, 200)`);
+                minuteHand.setAttribute("transform", `rotate(${minuteDeg}, 200, 200)`);
+                hourHand.setAttribute("transform", `rotate(${hourDeg}, 200, 200)`);
+
+                // デジタル時刻の更新
+                digitalHm.textContent = `${padZero(hours)}:${padZero(minutes)}`;
+                digitalS.textContent = padZero(seconds);
+
+                // 日付の更新
+                const year = now.getFullYear();
+                const month = padZero(now.getMonth() + 1);
+                const date = padZero(now.getDate());
+                const dayName = daysOfWeek[now.getDay()];
+                dateDisplay.textContent = `${year}/${month}/${date} (${dayName})`;
+
+                // 次の描画フレームをリクエスト
+                requestAnimationFrame(updateClock);
+            }
+
+            /**
+             * 運針モード切替ボタンのスタイルと状態を更新
+             */
+            function setSweepMode(sweep) {
+                isSweepMode = sweep;
+                if (isSweepMode) {
+                    modeSweepBtn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#faf6f0] dark:bg-[#3b2c22] text-stone-800 dark:text-amber-100 shadow-sm transition-all";
+                    modeTickBtn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg text-stone-500 dark:text-amber-200/60 hover:text-stone-800 dark:hover:text-amber-100 transition-all";
+                } else {
+                    modeTickBtn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#faf6f0] dark:bg-[#3b2c22] text-stone-800 dark:text-amber-100 shadow-sm transition-all";
+                    modeSweepBtn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg text-stone-500 dark:text-amber-200/60 hover:text-stone-800 dark:hover:text-amber-100 transition-all";
+                }
+            }
+
+            modeSweepBtn.addEventListener('click', () => setSweepMode(true));
+            modeTickBtn.addEventListener('click', () => setSweepMode(false));
+
+            /**
+             * ダークモード・ライトモードの切り替え
+             */
+            function updateThemeIcons(isDark) {
+                if (isDark) {
+                    sunIcon.classList.remove('hidden');
+                    moonIcon.classList.add('hidden');
+                } else {
+                    sunIcon.classList.add('hidden');
+                    moonIcon.classList.remove('hidden');
+                }
+            }
+
+            themeToggleBtn.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                updateThemeIcons(isDark);
+            });
+
+            // システム設定に応じた初期テーマの適用
+            function initTheme() {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.classList.add('dark');
+                    updateThemeIcons(true);
+                } else {
+                    updateThemeIcons(false);
+                }
+            }
+
+            /**
+             * WMO天気コードを日本語の天気名と白黒（モノトーン）SVGアイコンに変換する
+             */
+            function parseWeatherCode(code, sizeClass = 'w-5 h-5') {
+                const icons = {
+                    sun: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
+                    partlyCloudy: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>`,
+                    cloud: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+                    fog: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 17H7"/><path d="M17 21H9"/></svg>`,
+                    rain: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`,
+                    snow: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></svg>`,
+                    thunder: `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/></svg>`
+                };
+
+                if (code === 0) return { icon: icons.sun, text: '快晴' };
+                if (code === 1) return { icon: icons.sun, text: '晴れ' };
+                if (code === 2) return { icon: icons.partlyCloudy, text: '一部曇り' };
+                if (code === 3) return { icon: icons.cloud, text: '曇り' };
+                if (code === 45 || code === 48) return { icon: icons.fog, text: '霧' };
+                if ([51, 53, 55, 56, 57].includes(code)) return { icon: icons.rain, text: '霧雨' };
+                if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { icon: icons.rain, text: '雨' };
+                if ([71, 73, 75, 77, 85, 86].includes(code)) return { icon: icons.snow, text: '雪' };
+                if ([95, 96, 99].includes(code)) return { icon: icons.thunder, text: '雷雨' };
+                return { icon: icons.partlyCloudy, text: '不明' };
+            }
+
+            /**
+             * 1時間ごとの予報配列から現在時刻以降の3時間ごとの推移（24時間分）を折れ線グラフ付きで表示する
+             */
+            function renderHourlyForecast(hourly) {
+                if (!hourly || !hourly.time) return;
+
+                const now = new Date();
+                let startIndex = hourly.time.findIndex((t) => new Date(t).getTime() >= now.getTime() - 3600 * 1000);
+                if (startIndex === -1) startIndex = 0;
+
+                const items = [];
+                for (let i = 0; i < 8; i++) {
+                    const idx = startIndex + i * 3;
+                    if (idx >= hourly.time.length) break;
+
+                    const dateObj = new Date(hourly.time[idx]);
+                    items.push({
+                        hourLabel: `${dateObj.getHours()}時`,
+                        temp: Math.round(hourly.temperature_2m[idx]),
+                        pop: hourly.precipitation_probability[idx] ?? 0,
+                        weather: parseWeatherCode(hourly.weather_code[idx], 'w-4 h-4')
+                    });
+                }
+
+                if (items.length === 0) return;
+
+                // 折れ線グラフ用の座標計算
+                const temps = items.map(d => d.temp);
+                const minTemp = Math.min(...temps);
+                const maxTemp = Math.max(...temps);
+                const tempRange = maxTemp - minTemp || 1;
+
+                const svgWidth = 320;
+                const svgHeight = 58;
+                const padTop = 18;
+                const padBottom = 10;
+                const graphHeight = svgHeight - padTop - padBottom;
+                const colWidth = svgWidth / items.length;
+
+                const points = items.map((item, i) => {
+                    const x = colWidth * i + colWidth / 2;
+                    // 気温が高いほど上（y値が小さい）に配置
+                    const normalized = (item.temp - minTemp) / tempRange;
+                    const y = padTop + graphHeight * (1 - normalized);
+                    return { x, y, temp: item.temp };
+                });
+
+                // 折れ線パスと下部グラデーション塗りつぶしパスを生成
+                const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+                const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${svgHeight} L ${points[0].x.toFixed(1)} ${svgHeight} Z`;
+
+                // グラフ上の点と気温ラベルのSVG要素
+                const dotsAndLabelsSvg = points.map(p => `
+                    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" class="fill-[#c0402b] dark:fill-[#e05a47] stroke-[#faf6f0] dark:stroke-[#261d17]" stroke-width="1.5"/>
+                    <text x="${p.x.toFixed(1)}" y="${(p.y - 6).toFixed(1)}" text-anchor="middle" class="font-mono text-[10px] font-bold fill-stone-800 dark:fill-amber-50">${p.temp}°</text>
+                `).join('');
+
+                // 上段（時刻・天気アイコン）のHTML
+                const topRowHtml = items.map(item => `
+                    <div class="flex flex-col items-center space-y-1">
+                        <span class="text-[10px] font-medium text-stone-500 dark:text-amber-200/70">${item.hourLabel}</span>
+                        <div class="text-stone-800 dark:text-stone-200" title="${item.weather.text}">
+                            ${item.weather.icon}
+                        </div>
+                    </div>
+                `).join('');
+
+                // 下段（降水確率）のHTML
+                const bottomRowHtml = items.map(item => `
+                    <div class="flex items-center justify-center space-x-0.5 text-[9px] font-mono text-stone-500 dark:text-amber-200/60">
+                        <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                        </svg>
+                        <span>${item.pop}%</span>
+                    </div>
+                `).join('');
+
+                hourlyForecastEl.innerHTML = `
+                    <div class="grid grid-cols-8 gap-0.5 text-center mb-1">
+                        ${topRowHtml}
+                    </div>
+                    <div class="w-full my-0.5">
+                        <svg viewBox="0 0 ${svgWidth} ${svgHeight}" class="w-full h-14 overflow-visible">
+                            <defs>
+                                <linearGradient id="temp-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#c0402b" stop-opacity="0.22"/>
+                                    <stop offset="100%" stop-color="#c0402b" stop-opacity="0.0"/>
+                                </linearGradient>
+                            </defs>
+                            <!-- 基準ガイドライン（上下） -->
+                            <line x1="8" y1="${padTop}" x2="${svgWidth - 8}" y2="${padTop}" class="stroke-[#e5dacb] dark:stroke-[#3d2e24]" stroke-width="0.7" stroke-dasharray="2 2"/>
+                            <line x1="8" y1="${svgHeight - padBottom}" x2="${svgWidth - 8}" y2="${svgHeight - padBottom}" class="stroke-[#e5dacb] dark:stroke-[#3d2e24]" stroke-width="0.7" stroke-dasharray="2 2"/>
+                            <!-- 塗りつぶしエリア -->
+                            <path d="${areaPath}" fill="url(#temp-area-grad)"/>
+                            <!-- 気温の折れ線 -->
+                            <path d="${linePath}" fill="none" class="stroke-[#c0402b] dark:stroke-[#e05a47]" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <!-- 各時間のドットと数値 -->
+                            ${dotsAndLabelsSvg}
+                        </svg>
+                    </div>
+                    <div class="grid grid-cols-8 gap-0.5 text-center pt-1 border-t border-[#e5dacb]/60 dark:border-[#3d2e24]/60">
+                        ${bottomRowHtml}
+                    </div>
+                `;
+            }
+
+            /**
+             * 週間天気予報（7日分）を描画する
+             */
+            function renderWeeklyForecast(daily) {
+                if (!daily || !daily.time) return;
+
+                const count = Math.min(7, daily.time.length);
+                const rows = [];
+
+                for (let i = 0; i < count; i++) {
+                    const dateObj = new Date(daily.time[i]);
+                    const month = dateObj.getMonth() + 1;
+                    const day = dateObj.getDate();
+                    const dow = daysOfWeek[dateObj.getDay()];
+                    const dayLabel = i === 0 ? '今日' : `${month}/${day}(${dow})`;
+
+                    const weather = parseWeatherCode(daily.weather_code[i], 'w-4 h-4');
+                    const maxT = Math.round(daily.temperature_2m_max[i]);
+                    const minT = Math.round(daily.temperature_2m_min[i]);
+                    const pop = daily.precipitation_probability_max?.[i] ?? 0;
+
+                    // 土日の色分け（落ち着いた色調）
+                    let dateColorClass = 'text-stone-700 dark:text-amber-100';
+                    if (i > 0 && dateObj.getDay() === 0) dateColorClass = 'text-[#c0402b] dark:text-[#e05a47]';
+                    if (i > 0 && dateObj.getDay() === 6) dateColorClass = 'text-stone-500 dark:text-amber-200/70';
+
+                    rows.push(`
+                        <div class="flex items-center justify-between py-1.5 ${i !== count - 1 ? 'border-b border-[#e5dacb]/60 dark:border-[#3d2e24]/60' : ''}">
+                            <span class="w-16 text-[11px] font-semibold ${dateColorClass}">${dayLabel}</span>
+                            <div class="flex items-center space-x-1.5 text-stone-800 dark:text-stone-200">
+                                ${weather.icon}
+                                <span class="text-[10px] text-stone-500 dark:text-amber-200/70 w-11 truncate">${weather.text}</span>
+                            </div>
+                            <div class="flex items-center space-x-0.5 text-[10px] font-mono text-stone-500 dark:text-amber-200/60 w-10 justify-end">
+                                <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                                </svg>
+                                <span>${pop}%</span>
+                            </div>
+                            <div class="flex items-center space-x-1.5 font-mono text-[11px] w-16 justify-end">
+                                <span class="font-bold text-[#c0402b] dark:text-[#e05a47]">${maxT}°</span>
+                                <span class="text-stone-400 dark:text-stone-600">/</span>
+                                <span class="font-semibold text-stone-600 dark:text-amber-200/70">${minT}°</span>
+                            </div>
+                        </div>
+                    `);
+                }
+
+                weeklyForecastEl.innerHTML = `<div class="flex flex-col">${rows.join('')}</div>`;
+            }
+
+            /**
+             * Open-Meteo APIから現在地の天気・気温・湿度および1時間・週間予報を取得して表示する
+             */
+            async function fetchWeather(lat, lon, locationLabel) {
+                try {
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto`;
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('気象データの取得に失敗しました');
+                    const data = await response.json();
+
+                    if (data && data.current) {
+                        const temp = data.current.temperature_2m;
+                        const humidity = data.current.relative_humidity_2m;
+                        const code = data.current.weather_code;
+                        const weatherInfo = parseWeatherCode(code, 'w-5 h-5');
+
+                        weatherIconEl.innerHTML = weatherInfo.icon;
+                        weatherDescEl.textContent = weatherInfo.text;
+                        weatherLocationEl.textContent = locationLabel;
+                        weatherTempEl.textContent = `${temp.toFixed(1)}°C`;
+                        weatherHumidityEl.textContent = `${humidity}%`;
+                    }
+
+                    if (data && data.hourly) {
+                        renderHourlyForecast(data.hourly);
+                    }
+
+                    if (data && data.daily) {
+                        renderWeeklyForecast(data.daily);
+                    }
+                } catch (error) {
+                    weatherIconEl.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+                    weatherDescEl.textContent = '取得エラー';
+                    weatherLocationEl.textContent = '通信状況を確認してください';
+                    hourlyForecastEl.innerHTML = `<div class="text-center text-[11px] text-stone-400 py-2">予報データを取得できませんでした</div>`;
+                    weeklyForecastEl.innerHTML = `<div class="text-center text-[11px] text-stone-400 py-2">週間予報を取得できませんでした</div>`;
+                }
+            }
+
+            /**
+             * 西武鉄道の運行・遅延情報を取得して表示する
+             */
+            async function fetchSeibuTrainInfo() {
+                const now = new Date();
+                const timeStr = `${padZero(now.getHours())}:${padZero(now.getMinutes())} 更新`;
+                seibuUpdatedEl.textContent = '取得中...';
+
+                // 主要対象路線リスト
+                const targetLines = ['池袋線', '新宿線', '拝島線', '国分寺線', '多摩湖線', '西武有楽町線', '狭山線', '山口線', '多摩川線'];
+
+                // 複数の取得経路（直接取得 + CORSプロキシ経由フォールバック）を試行
+                const endpoints = [
+                    'https://tetsudo.rti-giken.jp/free/delay.json',
+                    'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://tetsudo.rti-giken.jp/free/delay.json')
+                ];
+
+                let delays = null;
+                for (const url of endpoints) {
+                    try {
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 5000);
+                        const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+                        clearTimeout(timeoutId);
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (Array.isArray(data)) {
+                                delays = data;
+                                break;
+                            }
+                        }
+                    } catch (e) {
+                        // 次のエンドポイントへフォールバック
+                    }
+                }
+
+                seibuUpdatedEl.textContent = timeStr;
+
+                if (delays !== null) {
+                    // 西武鉄道に関連する遅延エントリを抽出
+                    const seibuDelays = delays.filter(item =>
+                        (item.company && item.company.includes('西武')) ||
+                        (item.name && (item.name.includes('西武') || targetLines.some(line => item.name.includes(line))))
+                    );
+
+                    if (seibuDelays.length === 0) {
+                        seibuStatusBoxEl.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-500 shrink-0"></span>
+                                    <span class="text-[11px] font-bold text-stone-800 dark:text-amber-50">平常運転（遅延情報なし）</span>
+                                </div>
+                                <span class="text-[10px] text-stone-500 dark:text-amber-200/60">西武線全線</span>
+                            </div>
+                        `;
+                    } else {
+                        const delayBadges = seibuDelays.map(d => `
+                            <div class="flex items-center justify-between py-1 border-b last:border-b-0 border-[#e5dacb]/60 dark:border-[#3d2e24]/60">
+                                <div class="flex items-center space-x-2">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#c0402b] dark:bg-[#e05a47] animate-pulse shrink-0"></span>
+                                    <span class="text-[11px] font-bold text-[#c0402b] dark:text-[#e05a47]">${d.name}</span>
+                                </div>
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#c0402b]/10 text-[#c0402b] dark:text-[#e05a47]">遅延・見合わせ情報あり</span>
+                            </div>
+                        `).join('');
+
+                        seibuStatusBoxEl.innerHTML = `
+                            <div class="flex flex-col space-y-1">
+                                ${delayBadges}
+                                <p class="text-[10px] text-stone-500 dark:text-amber-200/60 pt-1">詳しい遅延時間や振替輸送は「公式詳細」をご確認ください。</p>
+                            </div>
+                        `;
+                    }
+                } else {
+                    // 通信制限環境向けのダイレクト確認パネル
+                    seibuStatusBoxEl.innerHTML = `
+                        <div class="flex flex-col space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] text-stone-600 dark:text-amber-200/80">外部データの自動取得がブロックされました</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <a href="https://www.seiburailway.jp/railwayinfo/" target="_blank" rel="noopener noreferrer" class="text-center py-1.5 px-2 rounded-lg bg-[#efe7db] dark:bg-[#382b22] text-[10px] font-bold text-stone-800 dark:text-amber-100 hover:opacity-80 border border-[#dfd3c3] dark:border-[#4a382c]">
+                                    西武鉄道 公式運行情報 ↗
+                                </a>
+                                <a href="https://transit.yahoo.co.jp/diainfo/area/4" target="_blank" rel="noopener noreferrer" class="text-center py-1.5 px-2 rounded-lg bg-[#efe7db] dark:bg-[#382b22] text-[10px] font-bold text-stone-800 dark:text-amber-100 hover:opacity-80 border border-[#dfd3c3] dark:border-[#4a382c]">
+                                    Yahoo!運行情報 (関東) ↗
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            seibuRefreshBtn.addEventListener('click', fetchSeibuTrainInfo);
+
+            /**
+             * ブラウザの位置情報を取得し、気象情報の更新を開始する
+             */
+            function initWeather() {
+                // デフォルト地点（埼玉県所沢市・さいたま市周辺）
+                const defaultLat = 35.7995;
+                const defaultLon = 139.4689;
+                const defaultLabel = '埼玉・所沢周辺（デフォルト地点）';
+
+                // まずデフォルト地点で即座に天気を表示（位置情報ダイアログ待ちでの空白を防ぐ）
+                fetchWeather(defaultLat, defaultLon, defaultLabel);
+
+                if ('geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            const lat = position.coords.latitude;
+                            const lon = position.coords.longitude;
+                            const label = `現在地 (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+                            fetchWeather(lat, lon, label);
+                        },
+                        () => {
+                            // 位置情報が拒否・タイムアウトされた場合はデフォルト地点のまま維持
+                        },
+                        { timeout: 6000, maximumAge: 600000 }
+                    );
+                }
+
+                // 15分ごとに気象情報を自動更新
+                setInterval(() => {
+                    if ('geolocation' in navigator) {
+                        navigator.geolocation.getCurrentPosition(
+                            (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude, `現在地 (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`),
+                            () => fetchWeather(defaultLat, defaultLon, defaultLabel),
+                            { timeout: 6000 }
+                        );
+                    } else {
+                        fetchWeather(defaultLat, defaultLon, defaultLabel);
+                    }
+                }, 15 * 60 * 1000);
+            }
+
+            // 初期化実行
+            initTheme();
+            buildClockFace();
+            requestAnimationFrame(updateClock);
+            initWeather();
+            fetchSeibuTrainInfo();
+            // 5分ごとに西武鉄道の運行情報を自動更新
+            setInterval(fetchSeibuTrainInfo, 5 * 60 * 1000);
+        });
+    </script>
+</body>
+</html>
